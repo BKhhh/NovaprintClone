@@ -1,0 +1,108 @@
+mutation {
+  cartTransformCreate(functionHandle:"cart-transformer", blockOnFailure: false, metafields:[
+    {
+      namespace:"$app:cart-transforms",
+      key:"functions-configurations",
+      type:"json",
+      value:"{\"transforms\":[{\"targetVariant\":\"gid:\/\/shopify\/ProductVariant\/44852636713132\",\"addOnPrice\":\"25.00\",\"bundleTitle\":\"Custom Print\"}]}"
+    }
+  ]){
+    userErrors{
+      field
+      message
+    }
+    cartTransform{
+      id
+    }
+  }
+  
+}
+
+
+
+
+
+- functionHandle: handle of extensions, taken from .toml file created
+- blockOnFailure: allow to add the target item to cart when function is not working (set to false -> cannot add to cart)
+- metafields:[] : use to link Shopify app UI to Shopify API as an array of data
+- namespace: "$app:cart-transforms": set naming format to metafields created with this extension to avoid conflict
+- $app: prefix to set metafield as private to app
+- key: "functions-configurations" : identifier for config
+- type: set data type to "json"
+- 
+
+_________________________________________________________________________________________________________
+
+
+
+const value = {
+    transforms: [{
+        targetVariant:"gid://shopify/ProductVariant/44852636713132",
+        addOnPrice: "25.00",
+        bundleTitle:"Custom Print"
+    }]
+
+- targetVariant: target product for Cart Transform API
+- addOnPrice: price added on to the original price
+- bundleTitle: What will appear in cart
+______________________________________________________________________________________________________________
+
+run.graphql
+
+query CartTransformRunInput {
+  cart {
+    lines {
+      id
+      quantity
+      cost{
+        amountPerQuantity{
+          amount
+          currencyCode
+        }
+      }
+      merchandise{
+        ...on ProductVariant{
+          id
+          title
+          product{
+            title
+            handle
+          }
+        }
+      }
+    }
+  }
+  cartTransform{
+    metafield(key: "functions-configurations", namespace: "$app:cart-transforms"){
+      value
+      jsonValue
+    
+    }
+  }
+}
+
+
+- cart: what will be displayed in cart section
+- lines: each product cart line
+- id: id of product
+
+- merchandise: add on items
+
+cartTransform:
+ - metafield: take from metafields using keys and namespace set above in GraphQL
+ - value/jsonValue: using String taken from JSON file stringfy
+
+
+______________________________________________________________________________________________________________
+quick commands to run:
+npm run shopify app function typegen
+
+______________________________________________________________________________________________________________
+"admin_graphql_api_id": gid://shopify/ProductVariant/44852636713132
+"id": "gid://shopify/CartTransform/48169132"
+
+
+_____________________________________________________________________________________________________________F
+Final approach:
+
+- Use hasTag and put product { tagLine and use it as target instead of product ID, making all  product with same tag has cart-tr

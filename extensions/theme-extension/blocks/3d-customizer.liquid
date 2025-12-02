@@ -1,0 +1,1482 @@
+{% comment %}
+3D Print Customizer - MERGED VERSION
+Working API from old branch + New 3D viewer and layout
+{% endcomment %}
+
+{% assign show_customizer = false %}
+
+{% if product.product_type == 'Custom 3D Print' %}
+  {% assign show_customizer = true %}
+{% endif %}
+{% if product.tags contains '3d-printable' %}
+  {% assign show_customizer = true %}
+{% endif %}
+{% if product.title contains '[3D-CUSTOMIZABLE]' %}
+  {% assign show_customizer = true %}
+{% endif %}
+
+{% if show_customizer %}
+
+<div class="3d-print-customizer-section" data-product-id="{{ product.id }}" {{ section.shopify_attributes }}>
+  <style>
+    /* MODIFIED: Made container wider and centered */
+    .3d-print-customizer-section {
+      max-width: 1200px;
+      margin: 2rem auto;
+      padding: 1.5rem;
+      border: 1px solid #e5e5e5;
+      border-radius: 8px;
+      background: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    
+    .upload-section-block {
+      margin-bottom: 2rem;
+      padding: 2rem;
+      border: 2px dashed #ccc;
+      border-radius: 8px;
+      text-align: center;
+      background: #fafafa;
+    }
+    
+    .upload-button-block {
+      background: #0066cc;
+      color: white;
+      border: none;
+      padding: 0.75rem 1.5rem;
+      border-radius: 6px;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    
+    .upload-button-block:hover {
+      background: #0052a3;
+    }
+    
+    .viewer-section {
+      margin: 0;
+    }
+    
+    .viewer-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      color: #333;
+    }
+    
+    /* FIXED: Proper container and canvas styling */
+    #viewerContainerBlock {
+      width: 100%;
+      height: 400px;
+      border: 1px solid #e5e5e5;
+      border-radius: 8px;
+      background: #f8f9fa;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* FIXED: Canvas must have explicit dimensions */
+    #viewer3DCanvas {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+    
+    #viewer3DCanvas.model-loaded {
+      opacity: 1;
+    }
+    
+    .viewer-loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      color: #666;
+      z-index: 10;
+      background: rgba(248, 249, 250, 0.9);
+      padding: 2rem;
+      border-radius: 8px;
+      border: 1px solid #e5e5e5;
+      pointer-events: none;
+    }
+    
+    .viewer-loading-text {
+      font-size: 1rem;
+      margin-top: 1rem;
+      font-weight: 500;
+    }
+    
+    .loading-spinner {
+      border: 3px solid #f3f3f3;
+      border-top: 3px solid #0066cc;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto;
+    }
+    
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    
+    .viewer-error {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      color: #dc3545;
+      background: #f8d7da;
+      padding: 1.5rem;
+      border-radius: 8px;
+      border: 1px solid #f5c6cb;
+      z-index: 10;
+    }
+
+    .model-loaded-info {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      background: rgba(0, 0, 0, 0.7);
+      color: white;
+      padding: 0.5rem 1rem;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      z-index: 5;
+      display: none;
+      pointer-events: none;
+    }
+
+    .model-loaded-info.visible {
+      display: block;
+    }
+    
+    .slider-block {
+      width: 100%;
+      height: 6px;
+      background: #ddd;
+      outline: none;
+      -webkit-appearance: none;
+      margin: 0.5rem 0;
+    }
+    
+    .parameter-group {
+      margin-bottom: 1.5rem;
+    }
+    
+    .parameter-label {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 0.5rem;
+      font-weight: 500;
+    }
+    
+    .quote-section-block {
+      margin-bottom: 2rem;
+    }
+    
+    .get-quote-button-block {
+      width: 100%;
+      background: #28a745;
+      color: white;
+      border: none;
+      padding: 1rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 1rem;
+    }
+    
+    .quote-breakdown {
+      padding: 1.5rem;
+      background: #f8f9fa;
+      border-radius: 8px;
+      margin-top: 1rem;
+      border: 1px solid #dee2e6;
+    }
+    
+    .quote-line {
+      display: flex;
+      justify-content: space-between;
+      margin: 0.5rem 0;
+      font-size: 0.9rem;
+    }
+    
+    .quote-total {
+      border-top: 2px solid #dee2e6;
+      padding-top: 0.75rem;
+      margin-top: 0.75rem;
+      font-weight: bold;
+      font-size: 1.2rem;
+    }
+    
+    .add-to-cart-btn {
+      width: 100%;
+      background: #007bff;
+      color: white;
+      border: none;
+      padding: 1rem;
+      border-radius: 6px;
+      margin-top: 1rem;
+      cursor: pointer;
+      font-size: 1rem;
+      font-weight: 500;
+    }
+    
+    .error {
+      color: #dc3545;
+      background: #f8d7da;
+      padding: 0.75rem;
+      border-radius: 4px;
+      margin: 1rem 0;
+    }
+    
+    .success {
+      color: #28a745;
+      background: #d4edda;
+      padding: 0.75rem;
+      border-radius: 4px;
+      margin: 1rem 0;
+      display: none;
+    }
+    
+    .file-info {
+      margin-top: 1rem;
+      padding: 1rem;
+      background: #e9ecef;
+      border-radius: 4px;
+      display: none;
+    }
+    
+    .loading {
+      text-align: center;
+      padding: 2rem;
+      color: #666;
+    }
+
+    /* Grid layout for 2 columns */
+    .customizer-layout-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+      align-items: start;
+    }
+
+    @media (max-width: 768px) {
+      .customizer-layout-grid {
+        grid-template-columns: 1fr;
+      }
+      
+      .customizer-column-right {
+        order: -1; 
+      }
+    }
+  </style>
+
+  <div>
+    <h3>{{ section.settings.title | default: "Customize Your 3D Print" }}</h3>
+    <p>{{ section.settings.subtitle | default: "Upload your file and configure your print settings" }}</p>
+  </div>
+
+  <div id="loadingBlock" class="loading">
+    <p>Loading configuration...</p>
+  </div>
+
+  <div id="mainContentBlock" style="display: none;" class="customizer-layout-grid">
+    
+    <div class="customizer-column-left">
+
+      <div class="upload-section-block" id="uploadSectionBlock">
+        <p><strong>Upload Your 3D File</strong></p>
+        <p>Supported formats: STL, OBJ, 3MF (Max: {{ section.settings.max_file_size | default: 50 }}MB)</p>
+        <button type="button" class="upload-button-block" onclick="document.getElementById('fileInputBlock').click()">
+          Choose File
+        </button>
+        <input type="file" id="fileInputBlock" accept=".stl,.obj,.3mf" style="display: none;" />
+        
+        <div class="file-info" id="fileInfoBlock"></div>
+      </div>
+
+      <div id="errorBlock" class="error" style="display: none;"></div>
+      <div id="successBlock" class="success" style="display: none;"></div>
+
+      <div id="parametersSectionBlock" style="display: none;">
+        <div class="parameter-group">
+          <div class="parameter-label">
+            <label for="infillSliderBlock">Infill Density:</label>
+            <span id="infillValueBlock">20%</span>
+          </div>
+          <input type="range" min="10" max="100" step="5" value="20" class="slider-block" id="infillSliderBlock">
+          <small style="color: #666;">Higher infill = stronger print, more material</small>
+        </div>
+
+        <div class="parameter-group">
+          <div class="parameter-label">
+            <label for="wallSliderBlock">Wall Thickness:</label>
+            <span id="wallValueBlock">1.2mm</span>
+          </div>
+          <input type="range" min="0.8" max="3.0" step="0.2" value="1.2" class="slider-block" id="wallSliderBlock">
+          <small style="color: #666;">Affects print strength and material usage</small>
+        </div>
+
+        <div class="parameter-group">
+          <label for="filamentSelectBlock" class="parameter-label">Material:</label>
+          <select id="filamentSelectBlock" style="width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px;">
+            <option value="">Loading materials...</option>
+          </select>
+        </div>
+
+        <div class="quote-section-block">
+          <button class="get-quote-button-block" id="getQuoteButtonBlock">
+            Calculate Quote
+          </button>
+          <div id="quoteResultBlock" style="display: none;"></div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="customizer-column-right">
+
+      <div class="viewer-section" id="viewerSection" style="display: none;">
+        <div class="viewer-title">3D Model Preview</div>
+        <div id="viewerContainerBlock">
+          <canvas id="viewer3DCanvas"></canvas>
+          
+          <div class="viewer-loading" id="viewerLoadingBlock">
+            <div class="loading-spinner"></div>
+            <div class="viewer-loading-text">Loading model viewer...</div>
+          </div>
+          
+          <div class="viewer-error" id="viewerErrorBlock" style="display: none;">
+            <strong>Unable to load 3D model</strong><br>
+            <small>File may be corrupted or unsupported</small>
+          </div>
+
+          <div class="model-loaded-info" id="modelLoadedInfo">
+            <span id="modelInfoText">Model loaded</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/STLLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/3MFLoader.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    (function() {
+      'use strict';
+      
+      console.log('🚀 3D Customizer Loading...');
+      
+      // Constants
+      const MAX_FILE_SIZE_MB = {{ section.settings.max_file_size | default: 50 }};
+      const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+      const ROTATION_SPEED = 0.01;
+      const CAMERA_DISTANCE = 5;
+      const MODEL_SCALE_TARGET = 3;
+      
+      // Wait for all dependencies to load before initializing
+      function waitForDependencies() {
+        if (typeof window.THREE === 'undefined' || 
+            typeof window.JSZip === 'undefined') {
+          console.log('Waiting for dependencies to load...');
+          setTimeout(waitForDependencies, 100);
+          return;
+        }
+        
+        console.log('✅ All dependencies loaded, initializing customizer');
+        initializeCustomizer();
+      }
+      
+      function initializeCustomizer() {
+        var currentFile = null;
+        var currentQuote = null;
+        var fileAnalysis = null;
+        
+        // WORKING API: State variables from old branch
+        var pricingSettings = {
+          parameters: {
+            basePrice: 10.0,
+            infillRate: 0.05,
+            wallRate: 2.50,
+            timeRate: 5.0
+          }
+        };
+        var availableFilaments = [];
+        
+        var scene, camera, renderer, mesh, controls;
+        var isModelLoaded = false;
+        var animationId = null;
+        
+        // DOM elements
+        var loadingBlock = document.getElementById('loadingBlock');
+        var mainContentBlock = document.getElementById('mainContentBlock');
+        var errorBlock = document.getElementById('errorBlock');
+        var successBlock = document.getElementById('successBlock');
+        var fileInput = document.getElementById('fileInputBlock');
+        var fileInfo = document.getElementById('fileInfoBlock');
+        var viewerContainer = document.getElementById('viewerContainerBlock');
+        var canvas = document.getElementById('viewer3DCanvas');
+        var viewerSection = document.getElementById('viewerSection');
+        var viewerLoading = document.getElementById('viewerLoadingBlock');
+        var viewerError = document.getElementById('viewerErrorBlock');
+        var modelLoadedInfo = document.getElementById('modelLoadedInfo');
+        var modelInfoText = document.getElementById('modelInfoText');
+        var parametersSection = document.getElementById('parametersSectionBlock');
+        var infillSlider = document.getElementById('infillSliderBlock');
+        var wallSlider = document.getElementById('wallSliderBlock');
+        var filamentSelect = document.getElementById('filamentSelectBlock');
+        var getQuoteButton = document.getElementById('getQuoteButtonBlock');
+
+        function initialize() {
+          console.log('Initializing 3D customizer...');
+          
+          setupEventListeners();
+          initializeViewer();
+          
+          // WORKING API: Load configuration using the working method
+          loadConfiguration();
+        }
+
+        // ============================================
+        // WORKING API FUNCTIONS FROM OLD BRANCH START
+        // ============================================
+        
+        // Load configuration from API with fallback to Liquid metafields
+        function loadConfiguration() {
+          console.log('Loading configuration...');
+          
+          // Get shop domain - try multiple methods
+          var shopDomain = window.Shopify && window.Shopify.shop ? window.Shopify.shop : '{{ shop.permanent_domain | remove: ".myshopify.com" }}';
+          
+          console.log('Loading configuration for shop:', shopDomain);
+          
+          // Try the API route first
+          fetch('/api/storefront/printing-config?shop=' + encodeURIComponent(shopDomain), {
+            headers: {
+              'X-Shopify-Shop-Domain': shopDomain
+            }
+          })
+          .then(function(response) {
+            if (response.ok) {
+              return response.json();
+            } else {
+              console.log('API response not OK:', response.status, response.statusText);
+              throw new Error('API request failed');
+            }
+          })
+          .then(function(config) {
+            console.log('Configuration loaded from API:', config);
+            
+            if (config.parameters && typeof config.parameters === 'object') {
+              pricingSettings.parameters = config.parameters;
+              console.log('✅ Pricing parameters loaded from API');
+            }
+            if (config.filaments && Array.isArray(config.filaments)) {
+              availableFilaments = config.filaments;
+              console.log('✅ Filaments loaded from API:', availableFilaments.length, 'filaments');
+            }
+            
+            // If we got data from API, populate and continue
+            if (config.filaments && config.filaments.length > 0) {
+              console.log('Using API data, skipping fallback');
+              populateFilamentOptions();
+              showMainContent();
+              return;
+            }
+            
+            // No filaments from API, try fallback
+            throw new Error('No filaments in API response');
+          })
+          .catch(function(error) {
+            console.error('Error loading from API:', error);
+            console.log('Trying fallback configuration...');
+            loadFallbackConfiguration();
+          });
+        }
+
+        // Fallback configuration using Liquid data
+        function loadFallbackConfiguration() {
+          console.log('Loading fallback configuration...');
+          
+          // Try to get pricing parameters from Liquid
+          {% if shop.metafields.printing_app.parameters %}
+            try {
+              var liquidParams = {{ shop.metafields.printing_app.parameters.value | json }};
+              
+              if (liquidParams && typeof liquidParams === 'object') {
+                pricingSettings.parameters = liquidParams;
+                console.log('✅ Loaded pricing from Liquid metafields:', liquidParams);
+              } else {
+                console.log('Pricing parameters exist but value is:', liquidParams);
+              }
+            } catch (e) {
+              console.error('Error parsing Liquid pricing parameters:', e);
+            }
+          {% else %}
+            console.log('No pricing parameters in Liquid metafields');
+          {% endif %}
+
+          // Try to get filaments from Liquid
+          {% if shop.metafields.printing_app.filaments %}
+            try {
+              var liquidFilaments = {{ shop.metafields.printing_app.filaments.value | json }};
+              
+              console.log('Raw liquid filaments:', liquidFilaments);
+              
+              if (Array.isArray(liquidFilaments) && liquidFilaments.length > 0) {
+                availableFilaments = liquidFilaments.filter(function(f) { return f.status === 'active'; });
+                console.log('✅ Loaded filaments from Liquid metafields:', availableFilaments.length, 'active filaments');
+              } else {
+                console.warn('Liquid filaments is empty or not an array:', liquidFilaments);
+                availableFilaments = getDefaultFilaments();
+                console.log('📄 Using default filaments as fallback');
+              }
+            } catch (e) {
+              console.error('Error parsing Liquid filaments:', e);
+              availableFilaments = getDefaultFilaments();
+              console.log('📄 Using default filaments due to parsing error');
+            }
+          {% else %}
+            console.log('⚠️ No filaments in Liquid metafields, using defaults');
+            availableFilaments = getDefaultFilaments();
+          {% endif %}
+          
+          populateFilamentOptions();
+          showMainContent();
+        }
+
+        // Get default filaments
+        function getDefaultFilaments() {
+          return [
+            {
+              id: 'pla-red',
+              name: 'PLA',
+              type: 'PLA',
+              color: 'Red',
+              rate: 0.030,
+              status: 'active'
+            },
+            {
+              id: 'pla-blue',
+              name: 'PLA',
+              type: 'PLA',
+              color: 'Blue',
+              rate: 0.030,
+              status: 'active'
+            },
+            {
+              id: 'abs-black',
+              name: 'ABS',
+              type: 'ABS',
+              color: 'Black',
+              rate: 0.035,
+              status: 'active'
+            }
+          ];
+        }
+
+        // Populate filament options in select
+        function populateFilamentOptions() {
+          if (!filamentSelect) return;
+          
+          console.log('Populating filament options...');
+          
+          // Clear existing options (except first one)
+          filamentSelect.innerHTML = '<option value="">Select a material...</option>';
+          
+          availableFilaments.forEach(function(filament) {
+            if (filament.status === 'active') {
+              var option = document.createElement('option');
+              option.value = filament.id;
+              option.dataset.rate = filament.rate;
+              option.dataset.name = filament.name;
+              option.dataset.type = filament.type;
+              option.dataset.color = filament.color;
+              option.textContent = filament.name + ' - ' + filament.color + ' ($' + filament.rate.toFixed(3) + '/g)';
+              filamentSelect.appendChild(option);
+            }
+          });
+
+          console.log('✅ Pricing settings loaded:', pricingSettings);
+          console.log('✅ Filament options count:', filamentSelect.options.length - 1);
+        }
+
+        function showMainContent() {
+          if (loadingBlock) loadingBlock.style.display = 'none';
+          if (mainContentBlock) mainContentBlock.style.display = 'grid';
+        }
+
+        // ============================================
+        // WORKING API FUNCTIONS FROM OLD BRANCH END
+        // ============================================
+
+        function setupEventListeners() {
+          if (fileInput) {
+            fileInput.addEventListener('change', handleFileUpload);
+          }
+          
+          if (infillSlider) {
+            infillSlider.addEventListener('input', function(e) {
+              document.getElementById('infillValueBlock').textContent = e.target.value + '%';
+            });
+          }
+          
+          if (wallSlider) {
+            wallSlider.addEventListener('input', function(e) {
+              document.getElementById('wallValueBlock').textContent = e.target.value + 'mm';
+            });
+          }
+          
+          if (getQuoteButton) {
+            getQuoteButton.addEventListener('click', calculateQuote);
+          }
+        }
+
+        function initializeViewer() {
+          if (!window.THREE) {
+            console.error('Three.js not loaded');
+            return;
+          }
+
+          if (!canvas) {
+            console.error('Canvas element not found');
+            return;
+          }
+
+          console.log('🎨 Initializing Three.js with existing canvas');
+          
+          scene = new THREE.Scene();
+          scene.background = new THREE.Color(0xf8f9fa);
+          
+          camera = new THREE.PerspectiveCamera(
+            75, 
+            canvas.clientWidth / canvas.clientHeight, 
+            0.1, 
+            1000
+          );
+          
+          renderer = new THREE.WebGLRenderer({ 
+            canvas: canvas,
+            antialias: true,
+            alpha: false
+          });
+          
+          renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+          renderer.setPixelRatio(window.devicePixelRatio);
+          renderer.shadowMap.enabled = true;
+          renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+          
+          var ambientLight = new THREE.AmbientLight(0x404040, 0.6);
+          scene.add(ambientLight);
+          
+          var directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+          directionalLight.position.set(1, 1, 1);
+          directionalLight.castShadow = true;
+          scene.add(directionalLight);
+          
+          camera.position.set(0, 0, CAMERA_DISTANCE);
+          
+          if (THREE.OrbitControls) {
+            controls = new THREE.OrbitControls(camera, canvas);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.screenSpacePanning = false;
+            controls.minDistance = 2;
+            controls.maxDistance = 10;
+            controls.maxPolarAngle = Math.PI;
+            
+            console.log('✅ OrbitControls initialized');
+          } else {
+            console.error('❌ OrbitControls not available!');
+          }
+          
+          console.log('✅ Three.js viewer initialized with canvas');
+          
+          window.addEventListener('resize', onWindowResize, false);
+        }
+
+        function onWindowResize() {
+          if (!canvas || !camera || !renderer) return;
+          
+          var newWidth = canvas.parentElement.clientWidth;
+          var newHeight = canvas.parentElement.clientHeight;
+
+          camera.aspect = newWidth / newHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(newWidth, newHeight);
+          
+          if (controls) {
+            controls.update();
+          }
+        }
+
+        function getFileExtension(filename) {
+          return filename.toLowerCase().split('.').pop();
+        }
+
+        function validateFile(file) {
+          if (!file) {
+            throw new Error('No file selected');
+          }
+          
+          if (file.size > MAX_FILE_SIZE_BYTES) {
+            throw new Error('File exceeds maximum size of ' + MAX_FILE_SIZE_MB + 'MB');
+          }
+          
+          var ext = getFileExtension(file.name);
+          var allowedExtensions = ['stl', 'obj', '3mf'];
+          
+          if (!allowedExtensions.includes(ext)) {
+            throw new Error('Unsupported file format. Please use STL, OBJ, or 3MF');
+          }
+          
+          return true;
+        }
+
+        function handleFileUpload(event) {
+          var file = event.target.files[0];
+          if (!file) return;
+          
+          try {
+            validateFile(file);
+          } catch (error) {
+            showError(error.message);
+            return;
+          }
+          
+          currentFile = file;
+          isModelLoaded = false;
+          var fileExt = getFileExtension(file.name);
+          
+          if (fileInfo) {
+            fileInfo.innerHTML = 
+              '<strong>File selected:</strong> ' + file.name + ' (' + (file.size / 1024 / 1024).toFixed(2) + ' MB)<br>' +
+              '<strong>Format:</strong> ' + fileExt.toUpperCase() + ' file';
+            fileInfo.style.display = 'block';
+          }
+          
+          if (viewerSection) viewerSection.style.display = 'block';
+          
+          showViewerLoading('Loading model viewer...');
+          hideCanvas();
+          
+          load3DModel(file);
+          
+          if (parametersSection) {
+            parametersSection.style.display = 'block';
+          }
+          
+          showSuccess('File uploaded successfully! Configure your print settings below.');
+        }
+
+        function showViewerLoading(message) {
+          if (viewerLoading) {
+            var loadingText = viewerLoading.querySelector('.viewer-loading-text');
+            if (loadingText) {
+              loadingText.textContent = message;
+            }
+            viewerLoading.style.display = 'block';
+          }
+          if (viewerError) viewerError.style.display = 'none';
+          if (modelLoadedInfo) modelLoadedInfo.classList.remove('visible');
+        }
+
+        function hideViewerLoading() {
+          if (viewerLoading) viewerLoading.style.display = 'none';
+        }
+
+        function showViewerError(message) {
+          hideViewerLoading();
+          if (viewerError) {
+            viewerError.innerHTML = '<strong>Error:</strong><br>' + message;
+            viewerError.style.display = 'block';
+          }
+          if (modelLoadedInfo) modelLoadedInfo.classList.remove('visible');
+        }
+
+        function showModelLoaded(format) {
+          hideViewerLoading();
+          if (viewerError) viewerError.style.display = 'none';
+          if (modelLoadedInfo && modelInfoText) {
+            modelInfoText.textContent = format + ' model loaded • Click and drag to rotate';
+            modelLoadedInfo.classList.add('visible');
+          }
+          showCanvas();
+          isModelLoaded = true;
+        }
+
+        function hideCanvas() {
+          if (canvas) {
+            canvas.classList.remove('model-loaded');
+          }
+        }
+
+        function showCanvas() {
+          if (canvas) {
+            canvas.classList.add('model-loaded');
+            canvas.style.display = 'block';
+            canvas.style.opacity = '1';
+            
+            if (renderer && scene && camera) {
+              onWindowResize();
+              renderer.render(scene, camera);
+              console.log('🎨 Canvas shown and rendered');
+            }
+          }
+        }
+
+        function load3DModel(file) {
+          if (!window.THREE || !scene || !renderer) {
+            console.error('3D viewer not initialized');
+            showViewerError('3D viewer not initialized properly');
+            return;
+          }
+
+          var fileExt = getFileExtension(file.name);
+          console.log('Loading', fileExt.toUpperCase(), 'file:', file.name);
+
+          showViewerLoading('Reading ' + fileExt.toUpperCase() + ' file...');
+
+          var reader = new FileReader();
+          reader.onload = function(e) {
+            try {
+              var contents = e.target.result;
+              
+              showViewerLoading('Parsing ' + fileExt.toUpperCase() + ' geometry...');
+              
+              setTimeout(function() {
+                try {
+                  switch(fileExt) {
+                    case 'stl':
+                      loadSTLModel(contents);
+                      break;
+                    case 'obj':
+                      loadOBJModel(contents);
+                      break;
+                    case '3mf':
+                      load3MFModel(contents);
+                      break;
+                    default:
+                      throw new Error('Unsupported file format: ' + fileExt);
+                  }
+                } catch (error) {
+                  console.error('Error loading 3D model:', error);
+                  showViewerError('Error loading ' + fileExt.toUpperCase() + ' file: ' + error.message);
+                }
+              }, 100);
+              
+            } catch (error) {
+              console.error('Error reading file:', error);
+              showViewerError('Error reading ' + fileExt.toUpperCase() + ' file: ' + error.message);
+            }
+          };
+          
+          reader.onerror = function() {
+            showViewerError('Failed to read file');
+          };
+          
+          if (fileExt === 'stl' || fileExt === '3mf') {
+            reader.readAsArrayBuffer(file);
+          } else {
+            reader.readAsText(file);
+          }
+        }
+
+        function loadSTLModel(arrayBuffer) {
+          if (!window.THREE.STLLoader) {
+            showViewerError('STL Loader not available');
+            return;
+          }
+
+          showViewerLoading('Processing STL geometry...');
+
+          var loader = new THREE.STLLoader();
+          
+          try {
+            var geometry = loader.parse(arrayBuffer);
+            displayModel(geometry, 'STL');
+          } catch (error) {
+            console.error('Error parsing STL:', error);
+            showViewerError('Invalid or corrupted STL file');
+          }
+        }
+
+        function loadOBJModel(text) {
+          if (!window.THREE.OBJLoader) {
+            showViewerError('OBJ Loader not available');
+            return;
+          }
+
+          showViewerLoading('Processing OBJ geometry...');
+
+          var loader = new THREE.OBJLoader();
+          
+          try {
+            var object = loader.parse(text);
+            
+            var geometry = new THREE.BufferGeometry();
+            object.traverse(function(child) {
+              if (child.isMesh && child.geometry) {
+                geometry = child.geometry;
+              }
+            });
+            
+            displayModel(geometry, 'OBJ');
+          } catch (error) {
+            console.error('Error parsing OBJ:', error);
+            showViewerError('Invalid or corrupted OBJ file');
+          }
+        }
+
+        function load3MFModel(arrayBuffer) {
+          if (!window.THREE.ThreeMFLoader) {
+            load3MFWithJSZip(arrayBuffer);
+            return;
+          }
+
+          showViewerLoading('Processing 3MF geometry...');
+
+          var loader = new THREE.ThreeMFLoader();
+          
+          try {
+            var object = loader.parse(arrayBuffer);
+            
+            var geometry = new THREE.BufferGeometry();
+            object.traverse(function(child) {
+              if (child.isMesh && child.geometry) {
+                geometry = child.geometry;
+              }
+            });
+            
+            displayModel(geometry, '3MF');
+          } catch (error) {
+            console.error('Error parsing 3MF:', error);
+            showViewerError('Invalid or corrupted 3MF file');
+          }
+        }
+
+        function load3MFWithJSZip(arrayBuffer) {
+          if (!window.JSZip) {
+            showViewerError('3MF support requires JSZip library');
+            return;
+          }
+
+          showViewerLoading('Extracting 3MF archive...');
+
+          JSZip.loadAsync(arrayBuffer).then(function(zip) {
+            showViewerLoading('Finding 3D model data...');
+            
+            var modelFiles = [];
+            zip.forEach(function(relativePath, file) {
+              if (relativePath.includes('.model') || relativePath.includes('3dmodel.model')) {
+                modelFiles.push(file);
+              }
+            });
+
+            if (modelFiles.length === 0) {
+              throw new Error('No 3D model found in 3MF file');
+            }
+
+            return modelFiles[0].async('string');
+          }).then(function(modelXML) {
+            showViewerLoading('Parsing 3MF model data...');
+            
+            var geometry = parse3MFModelXML(modelXML);
+            displayModel(geometry, '3MF');
+          }).catch(function(error) {
+            console.error('Error parsing 3MF:', error);
+            showViewerError('Invalid or corrupted 3MF file: ' + error.message);
+          });
+        }
+
+        function parse3MFModelXML(xmlString) {
+          var parser = new DOMParser();
+          var xmlDoc = parser.parseFromString(xmlString, "text/xml");
+          
+          var vertices = [];
+          var triangles = [];
+          
+          var vertexElements = xmlDoc.querySelectorAll('vertex');
+          vertexElements.forEach(function(vertex) {
+            var x = parseFloat(vertex.getAttribute('x')) || 0;
+            var y = parseFloat(vertex.getAttribute('y')) || 0;
+            var z = parseFloat(vertex.getAttribute('z')) || 0;
+            vertices.push(x, y, z);
+          });
+          
+          var triangleElements = xmlDoc.querySelectorAll('triangle');
+          triangleElements.forEach(function(triangle) {
+            var v1 = parseInt(triangle.getAttribute('v1')) || 0;
+            var v2 = parseInt(triangle.getAttribute('v2')) || 0;
+            var v3 = parseInt(triangle.getAttribute('v3')) || 0;
+            triangles.push(v1, v2, v3);
+          });
+          
+          var geometry = new THREE.BufferGeometry();
+          
+          var positions = [];
+          for (var i = 0; i < triangles.length; i++) {
+            var vertexIndex = triangles[i] * 3;
+            positions.push(vertices[vertexIndex], vertices[vertexIndex + 1], vertices[vertexIndex + 2]);
+          }
+          
+          geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+          geometry.computeVertexNormals();
+          
+          return geometry;
+        }
+
+        function displayModel(geometry, format) {
+          if (!geometry || !geometry.attributes.position) {
+            throw new Error('Invalid geometry data');
+          }
+
+          console.log('📦 Displaying model with', geometry.attributes.position.count, 'vertices');
+
+          try {
+            var material = new THREE.MeshPhongMaterial({ 
+              color: 0x87CEEB,
+              shininess: 100,
+              transparent: false,
+              side: THREE.DoubleSide
+            });
+            
+            if (mesh) {
+              scene.remove(mesh);
+              if (mesh.geometry) mesh.geometry.dispose();
+              if (mesh.material) mesh.material.dispose();
+            }
+            
+            mesh = new THREE.Mesh(geometry, material);
+            geometry.computeVertexNormals();
+            
+            centerAndScaleModel(mesh);
+            scene.add(mesh);
+            
+            if (canvas) {
+              canvas.style.display = 'block';
+              canvas.style.opacity = '1';
+            }
+            
+            onWindowResize();
+            
+            renderer.render(scene, camera);
+            requestAnimationFrame(function() {
+              renderer.render(scene, camera);
+            });
+            
+            hideViewerLoading();
+            showCanvas();
+            showModelLoaded(format);
+            
+            isModelLoaded = true;
+            animate();
+            
+            console.log('✅', format, 'model displayed successfully');
+            
+          } catch (error) {
+            console.error('Error displaying model:', error);
+            showViewerError('Error displaying ' + format + ' model');
+          }
+        }
+
+        function centerAndScaleModel(mesh) {
+          mesh.geometry.computeBoundingBox();
+          
+          var boundingBox = mesh.geometry.boundingBox;
+          var center = new THREE.Vector3();
+          boundingBox.getCenter(center);
+          
+          var size = new THREE.Vector3();
+          boundingBox.getSize(size);
+          
+          var offset = center.clone().multiplyScalar(-1);
+          mesh.geometry.translate(offset.x, offset.y, offset.z);
+          
+          mesh.position.set(0, 0, 0);
+          
+          var maxDim = Math.max(size.x, size.y, size.z);
+          var scale = MODEL_SCALE_TARGET / maxDim;
+          mesh.scale.setScalar(scale);
+          
+          console.log('📐 Model centered at origin');
+        }
+        
+        function animate() {
+          if (!isModelLoaded || !renderer || !scene || !camera) return;
+          
+          animationId = requestAnimationFrame(animate);
+          
+          if (controls) {
+            controls.update();
+          }
+          
+          renderer.render(scene, camera);
+        }
+
+        // ============================================
+        // WORKING QUOTE CALCULATION FROM OLD BRANCH
+        // ============================================
+        
+        function calculateQuote() {
+          if (!currentFile) {
+            showError('Please upload a file first');
+            return;
+          }
+          
+          if (!filamentSelect.value) {
+            showError('Please select a material');
+            return;
+          }
+          
+          if (!mesh || !mesh.geometry) {
+            showError('3D model not loaded properly');
+            return;
+          }
+          
+          getQuoteButton.disabled = true;
+          getQuoteButton.textContent = 'Calculating...';
+          
+          setTimeout(function() {
+            try {
+              // Calculate real volume from the mesh
+              var volume = calculateMeshVolume(mesh.geometry);
+              var infillPercentage = parseInt(infillSlider.value);
+              var wallThickness = parseFloat(wallSlider.value);
+              
+              // WORKING API: Get filament data from dataset attributes
+              var selectedOption = filamentSelect.options[filamentSelect.selectedIndex];
+              var filamentRate = parseFloat(selectedOption.dataset.rate);
+              var filamentName = selectedOption.dataset.name;
+              var filamentType = selectedOption.dataset.type;
+              var filamentColor = selectedOption.dataset.color;
+              
+              console.log('Selected filament data:', {
+                rate: filamentRate,
+                name: filamentName,
+                type: filamentType,
+                color: filamentColor
+              });
+              
+              // Validate filament data
+              if (isNaN(filamentRate) || filamentRate <= 0) {
+                showError('Invalid filament pricing data. Please try selecting a different material.');
+                getQuoteButton.disabled = false;
+                getQuoteButton.textContent = 'Calculate Quote';
+                return;
+              }
+              
+              // Estimate weight based on volume and infill
+              var filamentDensity = getFilamentDensity(filamentType);
+              var volumeInCm3 = volume / 1000;
+              var solidVolume = volumeInCm3 * (infillPercentage / 100);
+              
+              var wallVolume = volumeInCm3 * 0.2;
+              var totalVolume = solidVolume + wallVolume;
+              
+              var estimatedWeight = totalVolume * filamentDensity;
+              
+              var printSpeed = 10;
+              var estimatedPrintTime = totalVolume / printSpeed;
+              
+              fileAnalysis = {
+                estimatedPrintTime: estimatedPrintTime,
+                estimatedWeight: estimatedWeight,
+                volume: volume
+              };
+              
+              console.log('📊 Volume calculation:', {
+                volume: volume.toFixed(2) + ' mm³',
+                volumeCm3: volumeInCm3.toFixed(2) + ' cm³',
+                infill: infillPercentage + '%',
+                weight: estimatedWeight.toFixed(2) + ' g',
+                printTime: estimatedPrintTime.toFixed(1) + ' h'
+              });
+              
+              // WORKING API: Use pricing parameters with fallbacks
+              var params = pricingSettings.parameters;
+              var basePrice = parseFloat(params.basePrice) || 10.0;
+              var infillRate = parseFloat(params.infillRate) || 0.05;
+              var wallRate = parseFloat(params.wallRate) || 2.50;
+              var timeRate = parseFloat(params.timeRate) || 5.0;
+              
+              var infillCost = infillPercentage * infillRate;
+              var wallCost = wallThickness * wallRate;
+              var timeCost = estimatedPrintTime * timeRate;
+              var filamentCost = estimatedWeight * filamentRate;
+              
+              var totalPrice = basePrice + infillCost + wallCost + timeCost + filamentCost;
+              
+              currentQuote = {
+                breakdown: {
+                  basePrice: basePrice.toFixed(2),
+                  infillCost: infillCost.toFixed(2),
+                  wallCost: wallCost.toFixed(2),
+                  timeCost: timeCost.toFixed(2),
+                  filamentCost: filamentCost.toFixed(2)
+                },
+                totalPrice: totalPrice.toFixed(2),
+                parameters: {
+                  infillPercentage: infillPercentage,
+                  wallThickness: wallThickness,
+                  filamentName: filamentName,
+                  filamentType: filamentType,
+                  filamentColor: filamentColor,
+                  filamentId: filamentSelect.value,
+                  estimatedPrintTime: estimatedPrintTime,
+                  estimatedWeight: estimatedWeight,
+                  volume: volume
+                }
+              };
+              
+              displayQuote(currentQuote);
+              
+            } catch (error) {
+              console.error('Error calculating quote:', error);
+              showError('Error calculating quote. Please try again.');
+            } finally {
+              getQuoteButton.disabled = false;
+              getQuoteButton.textContent = 'Calculate Quote';
+            }
+          }, 1000);
+        }
+
+        function calculateMeshVolume(geometry) {
+          var position = geometry.attributes.position;
+          var volume = 0;
+          
+          for (var i = 0; i < position.count; i += 3) {
+            var v1 = new THREE.Vector3().fromBufferAttribute(position, i);
+            var v2 = new THREE.Vector3().fromBufferAttribute(position, i + 1);
+            var v3 = new THREE.Vector3().fromBufferAttribute(position, i + 2);
+            
+            volume += signedVolumeOfTriangle(v1, v2, v3);
+          }
+          
+          return Math.abs(volume);
+        }
+
+        function signedVolumeOfTriangle(p1, p2, p3) {
+          return p1.dot(p2.clone().cross(p3)) / 6.0;
+        }
+
+        function getFilamentDensity(type) {
+          var densities = {
+            'PLA': 1.24,
+            'PLA+': 1.24,
+            'ABS': 1.04,
+            'PETG': 1.27,
+            'TPU': 1.21,
+            'Nylon': 1.14
+          };
+          
+          return densities[type] || 1.24;
+        }
+
+        function displayQuote(quote) {
+          var quoteResult = document.getElementById('quoteResultBlock');
+          if (!quoteResult) return;
+          
+          quoteResult.innerHTML = 
+            '<div class="quote-breakdown">' +
+              '<h4 style="margin-top: 0; color: #333;">Quote Breakdown</h4>' +
+              '<div class="quote-line"><span>Base Price:</span><span>$' + quote.breakdown.basePrice + '</span></div>' +
+              '<div class="quote-line"><span>Infill Cost (' + quote.parameters.infillPercentage + '%):</span><span>$' + quote.breakdown.infillCost + '</span></div>' +
+              '<div class="quote-line"><span>Wall Cost (' + quote.parameters.wallThickness + 'mm):</span><span>$' + quote.breakdown.wallCost + '</span></div>' +
+              '<div class="quote-line"><span>Print Time (~' + quote.parameters.estimatedPrintTime.toFixed(1) + 'h):</span><span>$' + quote.breakdown.timeCost + '</span></div>' +
+              '<div class="quote-line"><span>Material (~' + quote.parameters.estimatedWeight.toFixed(0) + 'g):</span><span>$' + quote.breakdown.filamentCost + '</span></div>' +
+              '<div class="quote-line quote-total"><span>Total Price:</span><span>$' + quote.totalPrice + '</span></div>' +
+              '<div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #dee2e6;">' +
+                '<p style="margin: 0.5rem 0; font-size: 0.9rem; color: #666;">' +
+                  '<strong>Print Details:</strong><br>' +
+                  'Material: ' + quote.parameters.filamentType + ' ' + quote.parameters.filamentName + ' - ' + quote.parameters.filamentColor + '<br>' +
+                  'File: ' + currentFile.name + ' (' + getFileExtension(currentFile.name).toUpperCase() + ')<br>' +
+                  'Estimated completion: ' + quote.parameters.estimatedPrintTime.toFixed(1) + ' hours' +
+                '</p>' +
+              '</div>' +
+              '<button class="add-to-cart-btn" onclick="return addToCart()">Add Custom Print to Cart - $' + quote.totalPrice + '</button>' +
+            '</div>';
+          quoteResult.style.display = 'block';
+        }
+
+        function showSuccess(message) {
+          if (successBlock) {
+            successBlock.textContent = message;
+            successBlock.style.display = 'block';
+            setTimeout(function() {
+              successBlock.style.display = 'none';
+            }, 5000);
+          }
+        }
+
+        function showError(message) {
+          if (errorBlock) {
+            errorBlock.textContent = message;
+            errorBlock.style.display = 'block';
+            setTimeout(function() {
+              errorBlock.style.display = 'none';
+            }, 5000);
+          }
+        }
+        window.addToCart = function() {
+          if (!currentQuote || !currentFile) {
+            showError('Please get a quote first');
+            return false;
+          }
+
+          var addToCartBtn = document.querySelector('.add-to-cart-btn');
+          if (!addToCartBtn) return false;
+          
+          var originalText = addToCartBtn.textContent;
+          addToCartBtn.textContent = 'Uploading file...';
+          addToCartBtn.disabled = true;
+
+          // STEP 1: Upload file through app proxy
+          var formData = new FormData();
+          formData.append('file', currentFile);
+          formData.append('shop', window.Shopify.shop || '{{ shop.permanent_domain }}');
+
+          // NEW: Use the app proxy URL configured in shopify.app.toml
+          var uploadUrl = '/apps/3dprint/upload-file';
+          
+          fetch(uploadUrl, {
+            method: 'POST',
+            body: formData
+          })
+          .then(function(response) {
+            console.log('Response status:', response.status);
+            if (!response.ok) {
+              return response.json().then(function(errorData) {
+                throw new Error(errorData.error || 'File upload failed');
+              });
+            }
+            return response.json();
+          })
+          .then(function(uploadData) {
+            console.log('✅ Upload response:', uploadData);
+            
+            if (!uploadData.success) {
+              throw new Error(uploadData.error || 'Upload failed');
+            }
+
+            console.log('✅ File uploaded:', uploadData);
+            addToCartBtn.textContent = 'Adding to cart...';
+
+            // STEP 2: Add to cart with file reference
+            var cartData = {
+              items: [{
+                id: {{ product.variants.first.id }},
+                quantity: 1,
+                properties: {
+                  '_custom_price': currentQuote.totalPrice,
+                  '_is_3d_print': 'true',
+                  '_file_id': uploadData.fileId,
+                  '_file_name': uploadData.fileName,
+                  '_saved_file_name': uploadData.savedFileName,
+                  '_file_size': uploadData.fileSize,
+                  '_file_format': getFileExtension(currentFile.name).toUpperCase(),
+                  'Infill Density': currentQuote.parameters.infillPercentage + '%',
+                  'Wall Thickness': currentQuote.parameters.wallThickness + 'mm',
+                  'Material': currentQuote.parameters.filamentType + ' ' + currentQuote.parameters.filamentName + ' - ' + currentQuote.parameters.filamentColor,
+                  'Print Time': currentQuote.parameters.estimatedPrintTime.toFixed(1) + ' hours',
+                  'Weight': currentQuote.parameters.estimatedWeight.toFixed(0) + 'g',
+                  'Total Price': '$' + currentQuote.totalPrice
+                }
+              }]
+            };
+
+            var shopifyRoot = window.Shopify && window.Shopify.routes && window.Shopify.routes.root ? window.Shopify.routes.root : '/';
+
+            return fetch(shopifyRoot + 'cart/add.js', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify(cartData)
+            });
+          })
+          .then(function(response) {
+            if (!response.ok) {
+              throw new Error('Failed to add to cart');
+            }
+            return response.json();
+          })
+          .then(function(data) {
+            console.log('✅ SUCCESS - Item added to cart with file:', data);
+            showSuccess('Added to cart successfully! Redirecting...');
+            
+            setTimeout(function() {
+              var shopifyRoot = window.Shopify && window.Shopify.routes && window.Shopify.routes.root ? window.Shopify.routes.root : '/';
+              window.location.href = shopifyRoot + 'cart';
+            }, 800);
+          })
+          .catch(function(error) {
+            console.error('Error:', error);
+            addToCartBtn.textContent = originalText;
+            addToCartBtn.disabled = false;
+            showError('Failed: ' + error.message);
+          });
+          
+          return false;
+        };
+
+        // Initialize the customizer
+        initialize();
+      }
+
+      // Wait for dependencies to load, then initialize
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', waitForDependencies);
+      } else {
+        waitForDependencies();
+      }
+    })();
+  </script>
+</div>
+
+{% endif %}
+
+{% schema %}
+{
+  "name": "3D Print Customizer",
+  "target": "section",
+  "enabled_on": {
+    "templates": ["product"]
+  },
+  "settings": [
+    {
+      "type": "text",
+      "id": "title",
+      "label": "Title",
+      "default": "Customize Your 3D Print"
+    },
+    {
+      "type": "text",
+      "id": "subtitle",
+      "label": "Subtitle",
+      "default": "Upload your file and configure your print settings"
+    },
+    {
+      "type": "range",
+      "id": "max_file_size",
+      "label": "Max file size (MB)",
+      "min": 10,
+      "max": 100,
+      "step": 5,
+      "default": 50
+    }
+  ]
+}
+{% endschema %}

@@ -1,0 +1,18 @@
+name = "3D Print Customizer"
+
+uid = "ccc682bc-5aab-84a4-e7bd-904a8d9ef5f38847a1c7"
+
+type = "theme_app_extension"
+
+[build]
+automatically_create_app_url = false
+
+[capabilities]
+network_access = false
+block_progress = false
+
+[extension_points]
+
+  [[extension_points.app_block]]
+  target = "section"
+  module = "./blocks/3d-customizer.liquid"

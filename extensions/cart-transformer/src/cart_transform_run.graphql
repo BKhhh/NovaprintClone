@@ -1,0 +1,36 @@
+query CartTransformRunInput {
+  cart {
+    lines {
+      id
+      quantity
+      cost {
+        amountPerQuantity {
+          amount
+          currencyCode
+        }
+      }
+      attribute(key: "_custom_price") {
+        key
+        value
+      }
+      merchandise {
+        __typename
+        ... on ProductVariant {
+          id
+          title
+          product {
+            title
+            handle
+            isTargetProduct: hasAnyTag(tags: ["3d-printable"])
+          }
+        }
+      }
+    }
+  }
+  cartTransform {
+    metafield(key: "functions-configurations", namespace: "$app:cart-transforms") {
+      value
+      jsonValue
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "ExpandedNodes": [
+    "",
+    "\\app\\routes",
+    "\\extensions",
+    "\\extensions\\cart-transformer\\src",
+    "\\extensions\\theme-extension",
+    "\\extensions\\theme-extension\\blocks"
+  ],
+  "SelectedNode": "\\extensions\\theme-extension\\blocks\\3d-customizer.liquid",
+  "PreviewInSolutionExplorer": false
+}
